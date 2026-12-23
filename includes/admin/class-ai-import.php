@@ -672,11 +672,12 @@ final class AI_Import {
 		}
 
 		// Default value. Wysiwyg defaults are HTML: wp_kses_post (or raw
-		// under the allow_unfiltered opt-in) — mirrors Group_Store.
+		// under the allow_unfiltered opt-in AND unfiltered_html) —
+		// mirrors Group_Store.
 		if ( isset( $field['default'] ) ) {
 			$raw = (string) $field['default'];
 			if ( 'wysiwyg' === $type ) {
-				$def = ! empty( $field['allow_unfiltered'] ) ? $raw : wp_kses_post( $raw );
+				$def = ( ! empty( $field['allow_unfiltered'] ) && current_user_can( 'unfiltered_html' ) ) ? $raw : wp_kses_post( $raw );
 			} else {
 				$def = sanitize_text_field( $raw );
 			}

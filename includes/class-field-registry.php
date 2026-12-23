@@ -402,8 +402,8 @@ final class Field_Registry {
 	 * depends on these exact names.
 	 *
 	 *   wysiwyg: toolbar ('basic'|'full'|'none', default 'full'),
-	 *            allow_unfiltered (bool, default false — OFF; enabling it
-	 *            means the admin accepts stored-XSS responsibility).
+	 *            allow_unfiltered (bool, default false — OFF; raw HTML
+	 *            is stored only for users with unfiltered_html).
 	 *
 	 * @param array $field Raw field definition.
 	 * @return array<string, mixed>
@@ -1330,13 +1330,20 @@ final class Field_Registry {
 				// Sanitized on EVERY save, ALL roles (wp_kses_post) — never
 				// "on output", so no future render path can forget and leak
 				// stored XSS. The per-field allow_unfiltered opt-out (default
-				// OFF) stores raw HTML: the admin accepts stored-XSS
-				// responsibility for that field.
+				// OFF) stores raw HTML ONLY for users with the
+				// unfiltered_html capability (administrators in core):
+				// an editor or author editing the post gets wp_kses_post
+				// even on an opt-out field, mirroring core post-content
+				// handling. No current user (CLI, cron) fails closed to
+				// wp_kses_post.
 				if ( ! is_scalar( $value ) ) {
 					return '';
 				}
 				$html = (string) $value;
-				return empty( $field['allow_unfiltered'] ) ? wp_kses_post( $html ) : $html;
+				if ( ! empty( $field['allow_unfiltered'] ) && current_user_can( 'unfiltered_html' ) ) {
+					return $html;
+				}
+				return wp_kses_post( $html );
 			case 'message':
 			case 'separator':
 			case 'tab':

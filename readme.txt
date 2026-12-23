@@ -2,9 +2,9 @@
 Contributors: iodine
 Tags: custom fields, field groups, gutenberg blocks, elementor, post meta
 Requires at least: 6.8
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.20.8
+Stable tag: 0.20.10
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -91,6 +91,12 @@ Privacy policy: https://wiki.osmfoundation.org/wiki/Privacy_Policy
 oEmbed fields use WordPress core's oEmbed discovery. When an editor pastes a URL from a supported provider (for example YouTube or X), WordPress fetches the embed HTML from that provider's oEmbed endpoint. Data is sent only to the provider of the URL you pasted, and only when you paste it. This is core WordPress behavior; each provider's own terms and privacy policy apply.
 
 == Changelog ==
+
+= 0.20.10 =
+* Compatibility: tested up to WordPress 7.2.
+
+= 0.20.9 =
+* Security: the wysiwyg `allow_unfiltered` opt-out now stores raw HTML only for users with the `unfiltered_html` capability (administrators in core); editors, authors and other roles get `wp_kses_post` even on an opt-out field, mirroring core post-content handling. The same gate now applies to wysiwyg default values in field-group definitions and AI imports. No current user (CLI, cron) fails closed to filtered HTML.
 
 = 0.20.8 =
 * Compliance: full prefix migration per the wordpress.org review — every function, class, constant, option, hook, post type, block, widget and the REST namespace now uses the four-character `tkfi` prefix (namespace `TKFields`, constants `TKFI_*`, functions/options `tkfi_*`, REST base `tkfi/v1`, blocks `tkfi/*`). The plugin slug and text domain remain `tk-fields`. Stored names changed accordingly; the plugin has not been publicly released, so no sites carry the old names.

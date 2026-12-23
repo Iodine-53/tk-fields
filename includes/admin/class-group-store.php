@@ -611,8 +611,8 @@ final class Group_Store {
 	/**
 	 * Sanitize a field's default value following the type's save-time
 	 * policy. Wysiwyg defaults are HTML: wp_kses_post (or raw under the
-	 * allow_unfiltered opt-out) instead of sanitize_text_field, which would
-	 * strip the tags.
+	 * allow_unfiltered opt-out AND the unfiltered_html capability)
+	 * instead of sanitize_text_field, which would strip the tags.
 	 *
 	 * @param string $type  Field type.
 	 * @param array  $field Raw field array.
@@ -622,9 +622,10 @@ final class Group_Store {
 			return '';
 		}
 		if ( 'wysiwyg' === $type ) {
-			return ! empty( $field['allow_unfiltered'] )
-				? (string) $field['default']
-				: wp_kses_post( (string) $field['default'] );
+			if ( ! empty( $field['allow_unfiltered'] ) && current_user_can( 'unfiltered_html' ) ) {
+				return (string) $field['default'];
+			}
+			return wp_kses_post( (string) $field['default'] );
 		}
 
 		return sanitize_text_field( (string) $field['default'] );
