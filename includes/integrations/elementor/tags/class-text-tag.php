@@ -180,12 +180,18 @@ class Text_Tag extends Base_Field_Tag {
 			$value   = $choices[ (string) $value ] ?? $value;
 		}
 
-		if ( $def && in_array( $def['type'], array( 'oembed', 'icon', 'wysiwyg' ), true ) ) {
+		if ( $def && 'wysiwyg' === $def['type'] ) {
+			// Always filter on output. Stored metadata may have been
+			// written outside this plugin's sanitizer, so its provenance
+			// cannot be trusted even for allow_unfiltered fields.
+			echo wp_kses_post( (string) $value );
+			return;
+		}
+
+		if ( $def && in_array( $def['type'], array( 'oembed', 'icon' ), true ) ) {
 			// Formatted oembed is provider embed HTML and icon is a
 			// dashicons span — both built from escaped values in
-			// Field_Registry::format(), safe to echo directly. Wysiwyg is
-			// the stored HTML: wp_kses_post-filtered at save time, or raw
-			// by explicit admin opt-in (allow_unfiltered).
+			// Field_Registry::format(), safe to echo directly.
 			// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 			echo (string) $value;
 			return;

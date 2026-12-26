@@ -183,7 +183,11 @@ if ( in_array( $field_type, array( 'post_object', 'page_link', 'taxonomy', 'user
 		// risk raw HTML on the frontend.
 		return;
 	}
-	$inner = (string) \TKFields\Field_Registry::instance()->sanitize( $wysiwyg_field, $value );
+	// The block attribute is untrusted input (see above), so output is
+	// ALWAYS wp_kses_post here — even for allow_unfiltered fields.
+	// Raw HTML is never rendered from block-comment JSON, and the
+	// decision is never based on the *viewer's* capability.
+	$inner = wp_kses_post( (string) $value );
 } elseif ( 'link' === $field_type ) {
 	$url    = is_array( $value ) ? (string) ( $value['url'] ?? '' ) : (string) $value;
 	$title  = is_array( $value ) && '' !== (string) ( $value['title'] ?? '' ) ? (string) $value['title'] : $url;

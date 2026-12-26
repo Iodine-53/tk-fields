@@ -4,7 +4,7 @@ Tags: custom fields, field groups, gutenberg blocks, elementor, post meta
 Requires at least: 6.8
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.20.10
+Stable tag: 0.20.12
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -31,7 +31,7 @@ A one-click importer detects field groups from the Advanced Custom Fields plugin
 
 **Privacy**
 
-TK Fields collects no telemetry and phones home nowhere. Two features make remote requests only when you use them: the Map field queries the Photon geocoding API (photon.komoot.io) from your browser as you type an address, and oEmbed fields fetch embeds from the provider you paste a URL from. The Map field's editor preview also loads OpenStreetMap map tiles (tile.openstreetmap.org, with the required attribution shown in the map corner) whenever a map field renders in the post editor — tiles only, no address or user data is sent. Nothing else fires on its own.
+TK Fields collects no telemetry and phones home nowhere. Two features make remote requests only when you use them: the Map field queries the Photon geocoding API (photon.komoot.io) from your browser as you type an address, and oEmbed fields fetch embeds from the provider you paste a URL from. The Map field's editor preview loads OpenStreetMap map tiles (tile.openstreetmap.org, with the required attribution shown in the map corner) only after the editor clicks "Load map preview" — no tile request is made when the field merely renders, and no address or user data is sent. Nothing else fires on its own.
 
 **Icon credits**
 
@@ -83,7 +83,7 @@ Usage terms: https://github.com/komoot/photon#demo-server (fair-use limits; heav
 Privacy policy: https://www.komoot.com/privacy
 
 = OpenStreetMap tiles (tile.openstreetmap.org) =
-Used by the Map field's editor preview. The map canvas in the post editor loads map tiles from tile.openstreetmap.org so the editor can see and click a location. This happens whenever a map field input renders in the post editor. Tile requests carry only the standard technical data of any image request (IP address, browser user agent); no address, field value, or other user data is sent to the tile server. The required "© OpenStreetMap contributors" attribution is shown in the map corner.
+Used by the Map field's editor preview. The map canvas in the post editor loads map tiles from tile.openstreetmap.org so the editor can see and click a location. This happens only after the editor explicitly clicks "Load map preview" for that field — rendering a map field in the post editor makes no tile request, and the latitude/longitude/address inputs work without ever loading the preview. Tile requests carry only the standard technical data of any image request (IP address, browser user agent); no address, field value, or other user data is sent to the tile server. The required "© OpenStreetMap contributors" attribution is shown in the map corner.
 Tile usage policy: https://operations.osmfoundation.org/policies/tiles/
 Privacy policy: https://wiki.osmfoundation.org/wiki/Privacy_Policy
 
@@ -91,6 +91,17 @@ Privacy policy: https://wiki.osmfoundation.org/wiki/Privacy_Policy
 oEmbed fields use WordPress core's oEmbed discovery. When an editor pastes a URL from a supported provider (for example YouTube or X), WordPress fetches the embed HTML from that provider's oEmbed endpoint. Data is sent only to the provider of the URL you pasted, and only when you paste it. This is core WordPress behavior; each provider's own terms and privacy policy apply.
 
 == Changelog ==
+
+= 0.20.12 =
+* Security (wordpress.org review): WYSIWYG values are now always filtered with wp_kses_post on output (Elementor dynamic tag, post listing, group block, field-value block), including allow_unfiltered fields, because stored metadata may have been written outside this plugin's sanitizer.
+* Security: site-option field values are only ever read, written and deleted under their tkfi_-prefixed option name; the legacy fallback to the bare field name is removed, so a field name can never read or delete a core or another plugin's option.
+* Security: the post-repeaters REST route requires edit_post for that specific post (carried from the unreleased 0.20.11), so users cannot probe restricted post IDs with a blanket edit_posts capability.
+
+= 0.20.11 =
+* Compliance (wordpress.org review): OpenStreetMap tiles are no longer requested when a Map field renders in the post editor — the preview loads only after the editor clicks "Load map preview" (explicit opt-in, like the Photon address search which remains off by default).
+* Security: WYSIWYG values are now escaped with wp_kses_post on output (Elementor dynamic tag, post listing, group block, field-value block) unless the field explicitly opted in to unfiltered HTML; the field-value block always filters, since block attributes are untrusted input.
+* Security: REST hardening — the post-repeaters route now requires edit_post for that specific post instead of blanket edit_posts, relationship search only searches public post types, and field definitions served to editors no longer include password field defaults. All other routes already required manage_options (picker searches: edit_posts, returning only published post titles/URLs and user id/display name/avatar).
+* Compliance: site-option field values are now stored under tkfi_-prefixed option names (a field named site_title is stored as tkfi_site_title) instead of the bare field name; existing unprefixed values are still read as a fallback and migrated on the next save.
 
 = 0.20.10 =
 * Compatibility: tested up to WordPress 7.2.

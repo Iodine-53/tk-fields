@@ -115,8 +115,8 @@ if ( ! function_exists( 'tkfi_group_display_value' ) ) {
 		}
 
 		if ( 'wysiwyg' === $type ) {
-			// Already wp_kses_post-filtered on every save (or raw by
-			// explicit admin opt-in): render as authored.
+			// Always filter on output: stored values may have been
+			// written outside this plugin's sanitizer.
 			return wp_kses_post( (string) $value );
 		}
 

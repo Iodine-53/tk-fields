@@ -592,9 +592,14 @@ final class Rest {
 	 * @param \WP_REST_Request $request
 	 */
 	public function relationship_search( \WP_REST_Request $request ): \WP_REST_Response {
-		$post_types = $this->parse_list_param( $request->get_param( 'post_types' ) );
+		// Only public post types are searchable here: this route is
+		// reachable by any user with edit_posts (authors included), so
+		// a caller-supplied private post type must never leak its
+		// published titles/URLs through the picker.
+		$public_types = array_values( get_post_types( array( 'public' => true ) ) );
+		$post_types   = array_values( array_intersect( $this->parse_list_param( $request->get_param( 'post_types' ) ), $public_types ) );
 		if ( array() === $post_types ) {
-			$post_types = array_values( get_post_types( array( 'public' => true ) ) );
+			$post_types = $public_types;
 		}
 
 		$page     = max( 1, absint( $request->get_param( 'page' ) ?? 1 ) );
@@ -728,6 +733,36 @@ final class Rest {
 	}
 
 	/**
+	 * Recursively remove `default` from password field definitions
+	 * (including repeater/group sub-fields and flexible layouts).
+	 *
+	 * @param array $field Field definition.
+	 * @return array
+	 */
+	private static function strip_password_defaults( array $field ): array {
+		if ( 'password' === ( $field['type'] ?? '' ) ) {
+			unset( $field['default'] );
+		}
+		foreach ( array( 'sub_fields', 'fields' ) as $key ) {
+			if ( isset( $field[ $key ] ) && is_array( $field[ $key ] ) ) {
+				foreach ( $field[ $key ] as $i => $sub ) {
+					if ( is_array( $sub ) ) {
+						$field[ $key ][ $i ] = self::strip_password_defaults( $sub );
+					}
+				}
+			}
+		}
+		if ( isset( $field['layouts'] ) && is_array( $field['layouts'] ) ) {
+			foreach ( $field['layouts'] as $i => $layout ) {
+				if ( is_array( $layout ) ) {
+					$field['layouts'][ $i ] = self::strip_password_defaults( $layout );
+				}
+			}
+		}
+		return $field;
+	}
+
+	/**
 	 * GET /field-def/<name> — the resolved field definition for one field.
 	 *
 	 * The block editor calls this when an author types a field name into a
@@ -740,6 +775,11 @@ final class Rest {
 	 */
 	public function field_def( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
 		$field = Field_Registry::instance()->get( (string) $request['name'] );
+		if ( is_array( $field ) ) {
+			// edit_posts (authors) can reach this route; a password
+			// field's default value must never leave the server.
+			$field = self::strip_password_defaults( $field );
+		}
 		if ( null === $field ) {
 			return new \WP_Error(
 				'tkfi_unknown_field',
@@ -1322,7 +1362,7 @@ final class Rest {
 									'none'  => __( 'None (plain textarea)', 'tk-fields' ),
 								)
 							),
-							$this->setting( 'allow_unfiltered', __( 'Allow unfiltered HTML', 'tk-fields' ), __( 'WARNING: stores raw, unfiltered HTML on every save. You are accepting stored-XSS responsibility — enable only for fields edited by trusted administrators.', 'tk-fields' ), 'toggle' ),
+							$this->setting( 'allow_unfiltered', __( 'Allow unfiltered HTML', 'tk-fields' ), __( 'Stores raw HTML only when the saving user has the unfiltered_html capability; output is always filtered with wp_kses_post, so scripts and unsafe markup never render.', 'tk-fields' ), 'toggle' ),
 						),
 					);
 					break;

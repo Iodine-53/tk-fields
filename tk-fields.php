@@ -3,7 +3,7 @@
  * Plugin Name:       TK Fields
  * Plugin URI:        https://github.com/iodine-53/tk-fields
  * Description:       Native WordPress custom fields — 35 field types, clean storage, built on core APIs. Free forever, no lock-in.
- * Version:           0.20.10
+ * Version:           0.20.12
  * Requires at least: 6.8
  * Requires PHP:      8.1
  * Author:            Iodine
@@ -19,8 +19,9 @@
  * source (see "Build from source" in readme.txt). Field values live in
  * standard postmeta/options storage with zero lock-in, and there is no
  * tracking or telemetry — the only remote requests are two
- * opt-in/contextual editor features of the Map field (address search via
- * the Photon geocoder, and OpenStreetMap map tiles in the editor preview;
+ * opt-in editor features of the Map field (address search via the
+ * Photon geocoder, off by default, and OpenStreetMap map tiles in the
+ * editor preview, loaded only after an explicit click;
  * see "External services" in readme.txt). Values are readable through a
  * canonical tkfi_* function API, and an opt-in compatibility shim answers
  * the ACF function names your theme may already use.
@@ -42,7 +43,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'TKFI_VERSION', '0.20.10' );
+define( 'TKFI_VERSION', '0.20.12' );
 define( 'TKFI_FILE', __FILE__ );
 define( 'TKFI_DIR', plugin_dir_path( __FILE__ ) );
 define( 'TKFI_URL', plugin_dir_url( __FILE__ ) );

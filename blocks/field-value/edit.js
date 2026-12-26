@@ -1281,7 +1281,7 @@
 				Tooltip,
 				{
 					text: __(
-						'Search addresses via the Photon geocoder (client-side, debounced). Picking a result sets the coordinates and the address. The map preview loads OpenStreetMap tiles (tile.openstreetmap.org) whenever it renders.',
+						'Search addresses via the Photon geocoder (client-side, debounced). Picking a result sets the coordinates and the address. The map preview loads OpenStreetMap tiles (tile.openstreetmap.org) only after you click Load map preview.',
 						'tk-fields'
 					),
 				},
@@ -1362,6 +1362,14 @@
 		var leafletState = useState('loading');
 		var leafletStatus = leafletState[0];
 		var setLeafletStatus = leafletState[1];
+		// External-service opt-in: OpenStreetMap tiles are NOT requested
+		// when the field renders. The editor must explicitly click
+		// "Load map preview" first; until then no request leaves the
+		// browser for tile.openstreetmap.org and the lat/lng/address
+		// inputs below work on their own.
+		var tilesState = useState(false);
+		var tilesOptedIn = tilesState[0];
+		var setTilesOptedIn = tilesState[1];
 
 		useEffect(function () {
 			var cancelled = false;
@@ -1386,6 +1394,7 @@
 		useEffect(
 			function () {
 				if (
+					!tilesOptedIn ||
 					leafletStatus !== 'ready' ||
 					!containerRef.current ||
 					mapRef.current ||
@@ -1412,7 +1421,7 @@
 					markerRef.current = null;
 				};
 			},
-			[leafletStatus]
+			[leafletStatus, tilesOptedIn]
 		);
 
 		// Keep the marker in sync with the coordinates (and removable when
@@ -1443,7 +1452,7 @@
 				}
 				return undefined;
 			},
-			[lat, lng]
+			[lat, lng, tilesOptedIn, leafletStatus]
 		);
 
 		var parseCoord = function (next) {
@@ -1461,6 +1470,29 @@
 				'div',
 				{ className: 'tk-field-value-map-offline' },
 				__('Map preview unavailable — the Leaflet library could not be loaded (offline?). The inputs below still work.', 'tk-fields')
+			);
+		} else if (!tilesOptedIn) {
+			canvas = el(
+				'div',
+				{ className: 'tk-field-value-map-optin' },
+				el(
+					Button,
+					{
+						variant: 'secondary',
+						onClick: function () {
+							setTilesOptedIn(true);
+						},
+					},
+					__('Load map preview', 'tk-fields')
+				),
+				el(
+					'p',
+					{ className: 'tk-field-value-map-optin__note' },
+					__(
+						'Loading the preview requests map tiles from OpenStreetMap (tile.openstreetmap.org). Nothing is sent until you click; the coordinate and address inputs below work without it.',
+						'tk-fields'
+					)
+				)
 			);
 		} else {
 			canvas = el('div', {
@@ -1713,7 +1745,7 @@
 				Tooltip,
 				{
 					text: __(
-						'Search addresses via the Photon geocoder (client-side, debounced). Picking a result sets the coordinates and the address. The map preview loads OpenStreetMap tiles (tile.openstreetmap.org) whenever it renders.',
+						'Search addresses via the Photon geocoder (client-side, debounced). Picking a result sets the coordinates and the address. The map preview loads OpenStreetMap tiles (tile.openstreetmap.org) only after you click Load map preview.',
 						'tk-fields'
 					),
 				},
@@ -1794,6 +1826,14 @@
 		var leafletState = useState('loading');
 		var leafletStatus = leafletState[0];
 		var setLeafletStatus = leafletState[1];
+		// External-service opt-in: OpenStreetMap tiles are NOT requested
+		// when the field renders. The editor must explicitly click
+		// "Load map preview" first; until then no request leaves the
+		// browser for tile.openstreetmap.org and the lat/lng/address
+		// inputs below work on their own.
+		var tilesState = useState(false);
+		var tilesOptedIn = tilesState[0];
+		var setTilesOptedIn = tilesState[1];
 
 		useEffect(function () {
 			var cancelled = false;
@@ -1818,6 +1858,7 @@
 		useEffect(
 			function () {
 				if (
+					!tilesOptedIn ||
 					leafletStatus !== 'ready' ||
 					!containerRef.current ||
 					mapRef.current ||
@@ -1844,7 +1885,7 @@
 					markerRef.current = null;
 				};
 			},
-			[leafletStatus]
+			[leafletStatus, tilesOptedIn]
 		);
 
 		// Keep the marker in sync with the coordinates (and removable when
@@ -1875,7 +1916,7 @@
 				}
 				return undefined;
 			},
-			[lat, lng]
+			[lat, lng, tilesOptedIn, leafletStatus]
 		);
 
 		var parseCoord = function (next) {
@@ -1893,6 +1934,29 @@
 				'div',
 				{ className: 'tk-field-value-map-offline' },
 				__('Map preview unavailable — the Leaflet library could not be loaded (offline?). The inputs below still work.', 'tk-fields')
+			);
+		} else if (!tilesOptedIn) {
+			canvas = el(
+				'div',
+				{ className: 'tk-field-value-map-optin' },
+				el(
+					Button,
+					{
+						variant: 'secondary',
+						onClick: function () {
+							setTilesOptedIn(true);
+						},
+					},
+					__('Load map preview', 'tk-fields')
+				),
+				el(
+					'p',
+					{ className: 'tk-field-value-map-optin__note' },
+					__(
+						'Loading the preview requests map tiles from OpenStreetMap (tile.openstreetmap.org). Nothing is sent until you click; the coordinate and address inputs below work without it.',
+						'tk-fields'
+					)
+				)
 			);
 		} else {
 			canvas = el('div', {

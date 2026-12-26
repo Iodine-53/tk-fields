@@ -78,13 +78,15 @@ final class Field_Group_Renderer {
 	}
 
 	/**
-	 * The block editor calls this while authors edit posts, so it uses the
-	 * lighter `edit_posts` cap — the same gate as the sibling
-	 * `/field-def/<name>` route. The response carries field *schemas* only;
-	 * no values are ever exposed.
+	 * The block editor calls this while editing a specific post, so the
+	 * gate is `edit_post` for THAT post — not a blanket `edit_posts`.
+	 * The response carries field *schemas* only; no values are exposed.
+	 *
+	 * @param \WP_REST_Request|null $request Current request.
 	 */
-	public static function permissions_check(): bool {
-		return current_user_can( 'edit_posts' );
+	public static function permissions_check( $request = null ): bool {
+		$post_id = $request instanceof \WP_REST_Request ? (int) $request['id'] : 0;
+		return $post_id > 0 && current_user_can( 'edit_post', $post_id );
 	}
 
 	/**

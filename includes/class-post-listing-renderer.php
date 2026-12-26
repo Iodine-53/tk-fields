@@ -498,10 +498,15 @@ final class Post_Listing_Renderer {
 			return '';
 		}
 
-		if ( in_array( $type, array( 'oembed', 'wysiwyg' ), true ) ) {
-			// Formatted oembed is provider embed HTML; wysiwyg is stored
-			// HTML, wp_kses_post-filtered at save (or raw by explicit
-			// admin opt-in). Safe to echo, like the dynamic tags do.
+		if ( 'wysiwyg' === $type ) {
+			// Always filter on output: stored metadata may have been
+			// written outside this plugin's sanitizer, so provenance
+			// cannot be trusted even for allow_unfiltered fields.
+			return wp_kses_post( (string) $value );
+		}
+
+		if ( 'oembed' === $type ) {
+			// Formatted oembed is provider embed HTML.
 			// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 			return (string) $value;
 		}
