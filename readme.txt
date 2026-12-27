@@ -4,7 +4,7 @@ Tags: custom fields, field groups, gutenberg blocks, elementor, post meta
 Requires at least: 6.8
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.20.12
+Stable tag: 0.20.13
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -91,6 +91,10 @@ Privacy policy: https://wiki.osmfoundation.org/wiki/Privacy_Policy
 oEmbed fields use WordPress core's oEmbed discovery. When an editor pastes a URL from a supported provider (for example YouTube or X), WordPress fetches the embed HTML from that provider's oEmbed endpoint. Data is sent only to the provider of the URL you pasted, and only when you paste it. This is core WordPress behavior; each provider's own terms and privacy policy apply.
 
 == Changelog ==
+
+= 0.20.13 =
+* Security (wordpress.org review): the field-def REST route no longer accepts a blanket edit_posts capability. Administrators (manage_options or manage_tkfi) can resolve any field; other users must be editing a specific post they can edit, and the field must belong to a field group whose location rules match that post. The response is now a whitelist of the keys the flexible-content block editor consumes and never includes field defaults of any type (previously only password defaults were stripped). The post-repeaters route likewise strips all sub-field defaults, and the Abilities schema never includes password defaults.
+* Security: site-option field values now live in their own tkfi_opt_ option namespace (a field named content_types is stored as tkfi_opt_content_types), so no field name can read, overwrite or delete an internal plugin option such as the tkfi_content_types snapshot. Values stored by earlier versions under tkfi_<field> are still read and are migrated to the new name on the next save, except names that map onto internal options, which are never touched as field values.
 
 = 0.20.12 =
 * Security (wordpress.org review): WYSIWYG values are now always filtered with wp_kses_post on output (Elementor dynamic tag, post listing, group block, field-value block), including allow_unfiltered fields, because stored metadata may have been written outside this plugin's sanitizer.

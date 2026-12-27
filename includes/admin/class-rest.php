@@ -26,7 +26,14 @@
  *   GET    /user-search         -> paginated user search for the user picker
  *
  * The two *-search routes use edit_posts (not manage_options): the block
- * editor needs them while editing a post.
+ * editor needs them while editing a post, and they return only
+ * published public-post titles/URLs and user id/display name/avatar.
+ * The /field-def route is stricter: administrators (manage_options or
+ * the plugin's manage_tkfi capability), or a user who can edit the
+ * specific post named by the post_id parameter AND whose post is
+ * matched by the location rules of the group defining the field. Its
+ * response is a whitelist of the keys the flexible-content block
+ * editor consumes and never carries field defaults of any type.
  *
  * @package TKFields
  */
@@ -271,9 +278,11 @@ final class Rest {
 			)
 		);
 
-		// The block editor resolves flexible_content layouts (and clone
-		// source labels) by field name while editing — authors need this,
-		// so it uses the lighter edit_posts cap like the picker searches.
+		// The block editor resolves flexible_content layouts by field
+		// name while editing a post. Authors need this, but a blanket
+		// edit_posts cap would let any author retrieve any registered
+		// field definition, so the route is authorized per object: see
+		// field_def_permissions_check().
 		register_rest_route(
 			'tkfi/v1',
 			'/field-def/(?P<name>[a-z0-9_]+)',
@@ -281,12 +290,18 @@ final class Rest {
 				array(
 					'methods'             => \WP_REST_Server::READABLE,
 					'callback'            => array( $this, 'field_def' ),
-					'permission_callback' => array( $this, 'search_permissions_check' ),
+					'permission_callback' => array( $this, 'field_def_permissions_check' ),
 					'args'                => array(
-						'name' => array(
+						'name'    => array(
 							'description' => __( 'Field name.', 'tk-fields' ),
 							'type'        => 'string',
 							'required'    => true,
+						),
+						'post_id' => array(
+							'description' => __( 'Post being edited; required for non-administrators, whose access is authorized against this post and the field group location rules.', 'tk-fields' ),
+							'type'        => 'integer',
+							'required'    => false,
+							'minimum'     => 1,
 						),
 					),
 				),
@@ -733,54 +748,137 @@ final class Rest {
 	}
 
 	/**
-	 * Recursively remove `default` from password field definitions
-	 * (including repeater/group sub-fields and flexible layouts).
+	 * Permission check for GET /field-def/<name>.
+	 *
+	 * Administrators (manage_options, or the plugin's own manage_tkfi
+	 * capability, which is granted to administrators and can be
+	 * delegated to field managers) may resolve any field. Everyone
+	 * else must name the post they are editing via post_id, must be
+	 * able to edit that specific post, and the field must be defined
+	 * by a field group whose location rules match that post — the
+	 * same group-to-post authorization the post-repeaters route uses.
+	 * A blanket edit_posts check is deliberately not enough: it would
+	 * let any author retrieve arbitrary registered field definitions
+	 * for groups that do not apply to anything they can edit.
+	 *
+	 * @param \WP_REST_Request|null $request Current request.
+	 */
+	public function field_def_permissions_check( $request = null ): bool {
+		if ( current_user_can( 'manage_options' ) || current_user_can( 'manage_tkfi' ) ) {
+			return true;
+		}
+		if ( ! $request instanceof \WP_REST_Request ) {
+			return false;
+		}
+		$post_id = (int) $request->get_param( 'post_id' );
+		$name    = (string) $request['name'];
+		if ( $post_id <= 0 || '' === $name || ! current_user_can( 'edit_post', $post_id ) ) {
+			return false;
+		}
+		return null !== self::field_def_in_matching_groups( $name, $post_id );
+	}
+
+	/**
+	 * The top-level field definition with this name from a group whose
+	 * location rules match the post, or null. When several matching
+	 * groups define the name, the later group wins, mirroring
+	 * Field_Registry::get() precedence — and, unlike the registry,
+	 * a definition from a group that does not match the post can
+	 * never shadow its way into the response.
+	 *
+	 * @param string $name    Field name.
+	 * @param int    $post_id Post being edited.
+	 * @return array|null
+	 */
+	private static function field_def_in_matching_groups( string $name, int $post_id ): ?array {
+		$found = null;
+		foreach ( Field_Registry::instance()->groups_for_object( $post_id ) as $group ) {
+			foreach ( (array) ( $group['fields'] ?? array() ) as $field ) {
+				if ( is_array( $field ) && $name === (string) ( $field['name'] ?? '' ) ) {
+					$found = $field;
+				}
+			}
+		}
+		return $found;
+	}
+
+	/**
+	 * Trim a field definition to exactly what the flexible-content
+	 * block editor consumes (blocks/flexible-content/edit.js): the
+	 * type check, the button label, and per layout the key, label,
+	 * min/max and the sub-fields' name, type, choices and taxonomy.
+	 * Everything else — above all `default` values of ANY field type,
+	 * not only password fields — is stripped, because the editor
+	 * embeds the layouts in block attributes that are saved into
+	 * post content. Non-flexible fields return name and type only,
+	 * which is all the editor needs to show its "not a Flexible
+	 * Content field" notice.
 	 *
 	 * @param array $field Field definition.
 	 * @return array
 	 */
-	private static function strip_password_defaults( array $field ): array {
-		if ( 'password' === ( $field['type'] ?? '' ) ) {
-			unset( $field['default'] );
+	private static function editor_field_def( array $field ): array {
+		$def = array(
+			'name' => (string) ( $field['name'] ?? '' ),
+			'type' => (string) ( $field['type'] ?? 'text' ),
+		);
+		if ( 'flexible_content' !== $def['type'] ) {
+			return $def;
 		}
-		foreach ( array( 'sub_fields', 'fields' ) as $key ) {
-			if ( isset( $field[ $key ] ) && is_array( $field[ $key ] ) ) {
-				foreach ( $field[ $key ] as $i => $sub ) {
-					if ( is_array( $sub ) ) {
-						$field[ $key ][ $i ] = self::strip_password_defaults( $sub );
-					}
-				}
+		$def['button_label'] = (string) ( $field['button_label'] ?? '' );
+		$def['layouts']      = array();
+		foreach ( (array) ( $field['layouts'] ?? array() ) as $layout ) {
+			if ( ! is_array( $layout ) ) {
+				continue;
 			}
-		}
-		if ( isset( $field['layouts'] ) && is_array( $field['layouts'] ) ) {
-			foreach ( $field['layouts'] as $i => $layout ) {
-				if ( is_array( $layout ) ) {
-					$field['layouts'][ $i ] = self::strip_password_defaults( $layout );
+			$clean = array(
+				'key'    => (string) ( $layout['key'] ?? '' ),
+				'label'  => (string) ( $layout['label'] ?? '' ),
+				'min'    => isset( $layout['min'] ) && is_numeric( $layout['min'] ) ? (int) $layout['min'] : null,
+				'max'    => isset( $layout['max'] ) && is_numeric( $layout['max'] ) ? (int) $layout['max'] : null,
+				'fields' => array(),
+			);
+			foreach ( (array) ( $layout['fields'] ?? array() ) as $sub ) {
+				if ( ! is_array( $sub ) ) {
+					continue;
 				}
+				$clean_sub = array(
+					'name' => (string) ( $sub['name'] ?? '' ),
+					'type' => (string) ( $sub['type'] ?? 'text' ),
+				);
+				if ( isset( $sub['choices'] ) && is_array( $sub['choices'] ) ) {
+					$clean_sub['choices'] = $sub['choices'];
+				}
+				if ( isset( $sub['taxonomy'] ) && is_string( $sub['taxonomy'] ) ) {
+					$clean_sub['taxonomy'] = $sub['taxonomy'];
+				}
+				$clean['fields'][] = $clean_sub;
 			}
+			$def['layouts'][] = $clean;
 		}
-		return $field;
+		return $def;
 	}
 
 	/**
-	 * GET /field-def/<name> — the resolved field definition for one field.
-	 *
-	 * The block editor calls this when an author types a field name into a
-	 * tkfi/flexible-content block: the response carries the layouts (with
-	 * sub-field definitions) the editor needs to offer Add-layout buttons
-	 * and build the layout template blocks. edit_posts cap, like the
-	 * picker search routes.
+	 * GET /field-def/<name> — the editor-whitelisted field definition
+	 * for one field. See field_def_permissions_check() for who may
+	 * call this and editor_field_def() for what leaves the server.
 	 *
 	 * @param \WP_REST_Request $request
 	 */
 	public function field_def( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
-		$field = Field_Registry::instance()->get( (string) $request['name'] );
-		if ( is_array( $field ) ) {
-			// edit_posts (authors) can reach this route; a password
-			// field's default value must never leave the server.
-			$field = self::strip_password_defaults( $field );
+		$name = (string) $request['name'];
+		if ( current_user_can( 'manage_options' ) || current_user_can( 'manage_tkfi' ) ) {
+			$field = Field_Registry::instance()->get( $name );
+		} else {
+			// Defense in depth: re-derive the definition from the
+			// groups matching the post being edited, so the response
+			// can only ever carry a definition the caller is
+			// authorized for, even if the permission result was
+			// filtered elsewhere.
+			$field = self::field_def_in_matching_groups( $name, (int) $request->get_param( 'post_id' ) );
 		}
-		if ( null === $field ) {
+		if ( ! is_array( $field ) ) {
 			return new \WP_Error(
 				'tkfi_unknown_field',
 				__( 'Unknown field.', 'tk-fields' ),
@@ -788,7 +886,7 @@ final class Rest {
 			);
 		}
 
-		return rest_ensure_response( array( 'field' => $field ) );
+		return rest_ensure_response( array( 'field' => self::editor_field_def( $field ) ) );
 	}
 
 	/**

@@ -18,9 +18,11 @@
  *    fields (full defs) of every field group whose location rules match the
  *    post. Top-level repeater fields only — nested repeaters are created
  *    through the row UI, never the renderer. Schema only, no values.
- *    Capability: `edit_posts`, the same gate as the sibling editor-consumed
- *    route `/field-def/<name>` (the block editor calls this while authors —
- *    not just admins — edit posts).
+ *    Capability: `edit_post` for that specific post, and only groups
+ *    whose location rules match the post are returned — the same
+ *    per-object authorization model as the sibling `/field-def/<name>`
+ *    route (the block editor calls both while authors — not just
+ *    admins — edit posts).
  * 2. Editor script: enqueues `assets/js/field-group-renderer.js` on
  *    `enqueue_block_editor_assets`, which inserts one `tkfi/field-repeater`
  *    wrapper per repeater field on editor init.
@@ -172,11 +174,46 @@ final class Field_Group_Renderer {
 			'button_label' => (string) ( $field['button_label'] ?? '' ),
 			'layout'       => $layout,
 			'collapsed'    => (string) ( $field['collapsed'] ?? '' ),
-			'sub_fields'   => array_values( (array) ( $field['sub_fields'] ?? array() ) ),
+			'sub_fields'   => self::strip_defaults( array_values( (array) ( $field['sub_fields'] ?? array() ) ) ),
 		);
 
 		// Belt and braces: never leak a key the contract doesn't name.
 		return array_intersect_key( $def, array_flip( self::DEF_KEYS ) );
+	}
+
+	/**
+	 * Recursively remove `default` values from sub-field definitions.
+	 * The renderer contract carries schemas for authors editing a
+	 * matching post; a default of any type (a password default above
+	 * all, but equally an API key typed into a text field's default)
+	 * is configuration data the editor never needs and must not
+	 * receive.
+	 *
+	 * @param array $defs Field definitions.
+	 * @return array
+	 */
+	private static function strip_defaults( array $defs ): array {
+		foreach ( $defs as $i => $def ) {
+			if ( ! is_array( $def ) ) {
+				continue;
+			}
+			unset( $def['default'] );
+			foreach ( array( 'sub_fields', 'fields' ) as $key ) {
+				if ( isset( $def[ $key ] ) && is_array( $def[ $key ] ) ) {
+					$def[ $key ] = self::strip_defaults( $def[ $key ] );
+				}
+			}
+			if ( isset( $def['layouts'] ) && is_array( $def['layouts'] ) ) {
+				foreach ( $def['layouts'] as $j => $layout ) {
+					if ( is_array( $layout ) && isset( $layout['fields'] ) && is_array( $layout['fields'] ) ) {
+						$layout['fields']       = self::strip_defaults( $layout['fields'] );
+						$def['layouts'][ $j ] = $layout;
+					}
+				}
+			}
+			$defs[ $i ] = $def;
+		}
+		return $defs;
 	}
 
 	/**

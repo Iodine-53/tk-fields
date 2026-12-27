@@ -3,7 +3,7 @@
  * Plugin Name:       TK Fields
  * Plugin URI:        https://github.com/iodine-53/tk-fields
  * Description:       Native WordPress custom fields — 35 field types, clean storage, built on core APIs. Free forever, no lock-in.
- * Version:           0.20.12
+ * Version:           0.20.13
  * Requires at least: 6.8
  * Requires PHP:      8.1
  * Author:            Iodine
@@ -43,7 +43,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'TKFI_VERSION', '0.20.12' );
+define( 'TKFI_VERSION', '0.20.13' );
 define( 'TKFI_FILE', __FILE__ );
 define( 'TKFI_DIR', plugin_dir_path( __FILE__ ) );
 define( 'TKFI_URL', plugin_dir_url( __FILE__ ) );

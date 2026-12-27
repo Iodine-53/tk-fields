@@ -43,21 +43,29 @@
 
 	var defCache = {};
 
-	function fetchFieldDef(fieldName) {
+	function fetchFieldDef(fieldName, postId) {
 		if (!fieldName) {
 			return Promise.resolve(null);
 		}
-		if (defCache[fieldName]) {
-			return defCache[fieldName];
+		// The route authorizes non-administrators against the post being
+		// edited and the field group's location rules, so the current
+		// post ID travels with the request and keys the cache.
+		var cacheKey = fieldName + '@' + (postId || 0);
+		if (defCache[cacheKey]) {
+			return defCache[cacheKey];
 		}
-		defCache[fieldName] = apiFetch({ path: '/tkfi/v1/field-def/' + encodeURIComponent(fieldName) })
+		var path = '/tkfi/v1/field-def/' + encodeURIComponent(fieldName);
+		if (postId) {
+			path += '?post_id=' + encodeURIComponent(postId);
+		}
+		defCache[cacheKey] = apiFetch({ path: path })
 			.then(function (res) {
 				return res && res.field ? res.field : null;
 			})
 			.catch(function () {
 				return null;
 			});
-		return defCache[fieldName];
+		return defCache[cacheKey];
 	}
 
 	function choicesToOptionsText(choices) {
@@ -122,6 +130,14 @@
 			[]
 		);
 
+		var currentPostId = useSelect(
+			function (select) {
+				var editor = select('core/editor');
+				return editor && editor.getCurrentPostId ? editor.getCurrentPostId() : 0;
+			},
+			[]
+		);
+
 		var childClientIds = useSelect(
 			function (select) {
 				return select('core/block-editor').getBlockOrder(clientId);
@@ -175,7 +191,7 @@
 			}
 			setLoading(true);
 			setLoadError('');
-			fetchFieldDef(fieldName).then(function (def) {
+			fetchFieldDef(fieldName, currentPostId).then(function (def) {
 				setLoading(false);
 				if (!def) {
 					setLoadError(__('No field with that name was found.', 'tk-fields'));

@@ -339,7 +339,9 @@ final class Abilities {
 				'type'     => (string) ( $def['type'] ?? 'text' ),
 				'required' => ! empty( $def['required'] ),
 			);
-			if ( array_key_exists( 'default', $def ) ) {
+			// A password field's default is a secret: it never leaves
+			// the server, even on this manage_options-gated surface.
+			if ( array_key_exists( 'default', $def ) && 'password' !== ( $def['type'] ?? '' ) ) {
 				$field['default'] = $def['default'];
 			}
 			if ( ! empty( $def['choices'] ) && is_array( $def['choices'] ) ) {
